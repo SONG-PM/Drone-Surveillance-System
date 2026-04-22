@@ -1,0 +1,65 @@
+# Eğitim Konfigürasyonu
+# Bu dosya src/train.py tarafından yüklenir. Tüm değişikliklerinizi commit
+# mesajında gerekçelendirin (örn: "lr 0.01→0.005, val loss plato").
+
+# --- Model ---
+# Opsiyonlar: yolo11n, yolo11s, yolo11m, yolo11l, yolo11x
+# Başlangıç önerisi: yolo11n (hızlı iterasyon) → mAP iyi olunca yolo11s/m
+# Not: Ultralytics resmi adlandırması "YOLO11" ('v' yok), ancak kütüphane
+# yolov8*.pt eski ağırlıklarını da yüklemeye devam eder.
+model: yolo11n.pt
+
+# --- Veri ---
+data: config/data.yaml
+
+# --- Temel eğitim parametreleri ---
+epochs: 100
+batch: 16
+imgsz: 640           # input çözünürlüğü
+device: 0            # GPU id, CPU için 'cpu'
+workers: 8           # DataLoader worker sayısı
+
+# --- Optimizer ---
+optimizer: AdamW     # SGD, Adam, AdamW, RAdam, Lion
+lr0: 0.001           # başlangıç lr
+lrf: 0.01            # final lr = lr0 * lrf
+momentum: 0.937
+weight_decay: 0.0005
+warmup_epochs: 3.0
+warmup_momentum: 0.8
+warmup_bias_lr: 0.1
+
+# --- Loss ağırlıkları ---
+box: 7.5             # bounding box loss
+cls: 0.5             # classification loss
+dfl: 1.5             # distribution focal loss
+
+# --- Augmentation ---
+hsv_h: 0.015         # renk tonu augmentasyonu
+hsv_s: 0.7           # doygunluk
+hsv_v: 0.4           # parlaklık
+degrees: 0.0         # rotation (hava görüntüsü için dikkat)
+translate: 0.1
+scale: 0.5
+shear: 0.0
+perspective: 0.0
+flipud: 0.0          # vertical flip — drone görüntüsünde anlamlı değil
+fliplr: 0.5          # horizontal flip
+mosaic: 1.0          # mosaic augmentasyon (güçlü)
+mixup: 0.0           # küçük veri setinde 0 bırakın
+
+# --- Training behavior ---
+patience: 50         # early stopping (val metriği iyileşmezse)
+save_period: 10      # her N epoch'ta checkpoint
+project: runs/train
+name: exp            # her run için artacak (exp, exp2, exp3...)
+exist_ok: false      # true ise aynı 'name' üzerine yazar
+pretrained: true
+resume: false        # true → son checkpoint'ten devam
+amp: true            # Automatic Mixed Precision (GPU için önerilir)
+cos_lr: false        # cosine lr scheduler
+close_mosaic: 10     # son N epoch'ta mosaic'i kapat (stabilite için)
+
+# --- Validation ---
+val: true
+plots: true          # PR curve, confusion matrix vs. çiz

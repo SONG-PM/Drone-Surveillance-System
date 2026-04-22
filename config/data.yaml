@@ -1,0 +1,26 @@
+# YOLO11 Dataset Configuration
+# Ultralytics YOLO format: https://docs.ultralytics.com/datasets/detect/
+
+# Dataset kök dizini (projeye göre relative)
+path: ../data/processed
+
+# Train/val/test görsel klasörleri (path'e relative)
+train: images/train
+val: images/val
+test: images/test
+
+# Sınıflar
+# NOT: Proje kapsamı araç ve teçhizat tespitidir. İnsan tespit sınıfı
+# kasıtlı olarak dahil edilmemiştir (bkz. README §Proje Kapsamı).
+# Yeni sınıf eklerken hem 'names' hem de label dosyalarındaki id'lere dikkat!
+names:
+  0: tank
+  1: armored_vehicle
+  2: military_truck
+  3: aircraft
+  4: helicopter
+  5: artillery
+  6: radar
+
+# Sınıf sayısı (names ile otomatik eşleşmeli)
+nc: 7
