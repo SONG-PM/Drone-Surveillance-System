@@ -1,6 +1,6 @@
 
 
-## 📁 Klasör Yapısı
+##  Klasör Yapısı
 
 ```
 military_surveillance/
@@ -84,7 +84,7 @@ python src/predict.py --weights runs/train/exp/weights/best.pt --source path/to/
 python src/predict.py --weights runs/train/exp/weights/best.pt --source rtsp://...
 ```
 
-## 🔁 Branch Stratejisi
+##  Branch Stratejisi
 
 - `main` — stabil, çalışan sürüm
 - `dev` — entegrasyon dalı
@@ -92,7 +92,7 @@ python src/predict.py --weights runs/train/exp/weights/best.pt --source rtsp://.
 
 PR'lar `dev`'e açılır, haftalık demo öncesi `main`'e merge edilir.
 
-## 📝 Notlar
+##  Notlar
 
 - Tüm deneyleri `runs/` altında versiyonlayın, manuel olarak silmeyin — karşılaştırma için lazım olur.
 - `config/train_config.yaml`'daki her değişikliği commit mesajında gerekçelendirin ("lr 0.01→0.005, val loss plato yaptığı için").
