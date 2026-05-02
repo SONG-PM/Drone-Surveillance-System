@@ -1,10 +1,11 @@
 """
-Pre-trained YOLO11 ağırlığını weights/ altına indir.
+Pre-trained YOLO11 ağırlığını veya Drive'daki özel eğitilmiş modeli weights/ altına indir.
 
 Kullanım:
     python scripts/download_weights.py                    # yolo11n (default)
     python scripts/download_weights.py --model yolo11s
     python scripts/download_weights.py --model yolo11n yolo11s  # çoklu
+    python scripts/download_weights.py --custom           # Drive'daki eğitilmiş best.pt'yi indirir
 
 Küçükten büyüğe: yolo11n < yolo11s < yolo11m < yolo11l < yolo11x
 Başlangıç önerisi: n (hız için) → mAP yetersizse s veya m.
@@ -15,14 +16,15 @@ from __future__ import annotations
 import argparse
 import shutil
 from pathlib import Path
-
+import gdown
 from ultralytics import YOLO
 
 ROOT = Path(__file__).resolve().parents[1]
 WEIGHTS_DIR = ROOT / "weights"
 
+DRIVE_BEST_PT_ID = "1D77pZLGBxnwseoAvxdtCha0hxu3A3Ryh"
 
-def download(model_name: str) -> Path:
+def download_pretrained(model_name: str) -> Path:
     """ultralytics otomatik indirir; biz weights/ altına taşıyoruz."""
     WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
     target = WEIGHTS_DIR / f"{model_name}.pt"
@@ -50,6 +52,22 @@ def download(model_name: str) -> Path:
         print(f"⚠  İndirme tamamlandı ancak weights/ altına kopyalanamadı.")
     return target
 
+def download_custom_from_drive() -> Path:
+    """Google Drive'dan eğitilen best.pt dosyasını indirir."""
+    WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
+    target = WEIGHTS_DIR / "best.pt"
+    
+    if target.exists():
+        print(f"✓ Eğitilmiş model zaten mevcut: {target}")
+        return target
+        
+    print("↓ Drive'dan özel eğitilmiş model (best.pt) indiriliyor...")
+    url = f'https://drive.google.com/uc?id={DRIVE_BEST_PT_ID}'
+    gdown.download(url, str(target), quiet=False)
+    
+    if target.exists():
+        print(f"✓ Özel model başarıyla kaydedildi: {target}")
+    return target
 
 def main() -> int:
     p = argparse.ArgumentParser()
@@ -59,10 +77,19 @@ def main() -> int:
         default=["yolo11n"],
         choices=["yolo11n", "yolo11s", "yolo11m", "yolo11l", "yolo11x"],
     )
+    p.add_argument(
+        "--custom",
+        action="store_true",
+        help="Google Drive'dan projeye ait eğitilmiş best.pt dosyasını indirir."
+    )
     args = p.parse_args()
 
-    for name in args.model:
-        download(name)
+    # Eğer özel model istendiyse sadece onu indir
+    if args.custom:
+        download_custom_from_drive()
+    else:
+        for name in args.model:
+            download_pretrained(name)
     return 0
 
 
