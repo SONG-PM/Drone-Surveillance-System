@@ -23,6 +23,7 @@ tqdm>=4.66.0
 
 # Dataset tooling
 roboflow>=1.1.0
+gdown>=5.1.0  # Drive'dan özel ağırlık dosyalarını indirmek için eklendi
 
 # Code quality (dev)
 black>=24.0.0
