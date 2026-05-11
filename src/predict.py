@@ -3,7 +3,7 @@
 
 Tek görsel, video dosyası, klasör veya RTSP stream üzerinde çalışır.
 Bu betik Üye 3 (backend/entegrasyon) için giriş noktasıdır — drone video
-akışını bağlarken `source` parametresine RTSP URL'i verilir.
+akışını bağlarken source parametresine RTSP URL'i verilir.
 
 Kullanım:
     # Tek görsel
@@ -25,8 +25,10 @@ Kullanım:
 from __future__ import annotations
 
 import argparse
+import time
+from datetime import datetime
 from pathlib import Path
-
+import cv2
 from ultralytics import YOLO
 
 
@@ -99,9 +101,11 @@ def main() -> int:
     print(f"Conf:    {args.conf}  |  IoU: {args.iou}")
     print("=" * 60)
 
-    # Stream mode — RTSP ve büyük videolar için generator
-    results = model.predict(
+    # DİKKAT: predict yerine track kullanıyoruz ve persist=True ekliyoruz.
+    # Bu sayede model frame'ler arası nesnelere ID atayarak takip eder.
+    results = model.track(
         source=source,
+        persist=True,  # Objelerin ID'lerinin korunmasını sağlar
         imgsz=args.imgsz,
         conf=args.conf,
         iou=args.iou,
@@ -109,7 +113,7 @@ def main() -> int:
         save=args.save,
         save_txt=args.save_txt,
         save_conf=args.save_conf,
-        show=args.show,
+        show=False,
         stream=args.stream,
         classes=args.classes,
         project=args.project,
@@ -117,24 +121,65 @@ def main() -> int:
         verbose=False,
     )
 
-    # Stream mode'da generator'u tüket
-    if args.stream:
-        total_detections = 0
-        for i, r in enumerate(results):
-            n = len(r.boxes) if r.boxes is not None else 0
-            total_detections += n
-            # Üye 3 entegrasyonu için hook noktası:
-            #   r.boxes.xyxy   → bounding box koordinatları
-            #   r.boxes.cls    → sınıf id'leri
-            #   r.boxes.conf   → confidence skorları
-            #   → burada mesajlaşma / alert tetikleme / log push yapılabilir
-            if i % 30 == 0:
-                print(f"[frame {i}] tespit sayısı: {n} | toplam: {total_detections}")
-    else:
-        total = sum(len(r.boxes) if r.boxes is not None else 0 for r in results)
-        print(f"\nToplam tespit: {total}")
-        if args.save and results:
-            print(f"Çıktılar: {results[0].save_dir}")
+    # Zaman takibi için sözlükler
+    object_start_times = {}
+    object_last_seen = {}
+    CLEANUP_THRESHOLD = 5.0  # 5 saniye boyunca görülmeyen objeyi hafızadan sil
+
+    # Stream mode veya standart mod için iterasyon
+    total_detections = 0
+    for i, r in enumerate(results):
+        n = len(r.boxes) if r.boxes is not None else 0
+        total_detections += n
+        
+        current_time_sec = time.time()
+        current_time_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        # YOLO'nun standart kutularını çizdiği resmi alıyoruz
+        annotated_frame = r.plot() 
+
+        if r.boxes is not None and r.boxes.id is not None:
+            boxes = r.boxes.xyxy.cpu().numpy()
+            track_ids = r.boxes.id.int().cpu().tolist()
+            class_ids = r.boxes.cls.int().cpu().tolist()
+            confs = r.boxes.conf.cpu().tolist()
+
+            for box, track_id, class_id, conf in zip(boxes, track_ids, class_ids, confs):
+                x1, y1, x2, y2 = map(int, box)
+                class_name = model.names[class_id]
+
+                if track_id not in object_start_times:
+                    object_start_times[track_id] = current_time_sec
+                
+                object_last_seen[track_id] = current_time_sec
+                time_on_screen = current_time_sec - object_start_times[track_id]
+
+                # --- OPENCV İLE EKRANA YAZDIRMA İŞLEMİ ---
+                # Yazdırılacak metin: ID ve Süre
+                custom_text = f"ID: {track_id} | Sure: {time_on_screen:.1f}s"
+                
+                # Metni kutunun hemen üzerine (y1 - 10) sarı renkte (0, 255, 255) yazdır
+                cv2.putText(annotated_frame, custom_text, (x1, max(20, y1 - 10)), 
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+                # -----------------------------------------
+
+                print(f"[{current_time_str}] Obje: {class_name: <10} (ID: {track_id: <3}) | "
+                      f"Kutu: ({x1: >4}, {y1: >4}) - ({x2: >4}, {y2: >4}) | "
+                      f"Güven: {conf:.2f} | "
+                      f"Süre: {time_on_screen:.2f} sn")
+
+        # --- CANLI PENCEREYİ GÖSTER ---
+        if args.show:
+            cv2.imshow("Askeri Drone Takip Sistemi", annotated_frame)
+            # 'q' tuşuna basılırsa çık
+            if cv2.waitKey(1) & 0xFF == ord('q'):
+                break
+    if not args.stream:
+        print(f"\nToplam tespit: {total_detections}")
+        # Not: Generator tüketildiği için results[0] burada çalışmayabilir. 
+        # Kayıt dizinini modelin kendisinden veya args.project'ten alabiliriz.
+        if args.save:
+            print(f"Çıktılar '{args.project}/{args.name}' klasörüne kaydedildi.")
 
     return 0
 
